@@ -1,0 +1,34 @@
+name: Test
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - name: Compile the Bicep templates
+        run: |
+          curl -fsSL -o /tmp/bicep https://github.com/Azure/bicep/releases/latest/download/bicep-linux-x64
+          chmod +x /tmp/bicep
+          /tmp/bicep build infra/main.bicep --outfile /tmp/main.json
+          /tmp/bicep build-params infra/main.bicepparam --outfile /tmp/params.json
+      - run: pytest -q
+        env:
+          TEMPLATE: /tmp/main.json
+      - name: Build and start the container
+        run: |
+          docker build -t app .
+          docker run -d --name app -p 8000:8000 -e AZURE_ENDPOINT=https://example.invalid -e DEPLOYMENT_NAME=grok app
+          for i in $(seq 1 20); do curl -fsS http://localhost:8000/healthz && exit 0; sleep 1; done
+          docker logs app
+          exit 1
