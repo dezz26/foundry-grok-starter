@@ -1,0 +1,5 @@
+aiohttp==3.14.5
+azure-identity==1.27.1
+fastapi==0.170.9
+openai==3.77.0
+uvicorn==0.55.0
